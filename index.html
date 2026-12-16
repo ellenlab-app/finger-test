@@ -11,7 +11,10 @@
 <script>
 /* 正式版和測試版共用同一份 index.html，由網址決定：/finger-test/ 或本機 → 測試版；其他網址一律是正式版 */
 window.IS_TEST = /^\/finger-test(\/|$)/.test(location.pathname) || ['localhost','127.0.0.1'].includes(location.hostname);
-if (window.IS_TEST) {   // 加到主畫面時的名稱和圖示（icon-test.png 只放在 finger-test）
+if (window.IS_TEST) {
+  document.documentElement.classList.add('is-test');   // 狀態列底色用橘色（見 style 的 .is-test）
+  document.head.insertAdjacentHTML('beforeend','<meta name="theme-color" content="#F59E0B">');
+  // 加到主畫面時的名稱和圖示（icon-test.png 只放在 finger-test）
   document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]').forEach(l=>{ l.href = 'icon-test.png'; });
   document.title = 'Finger 測試版';
   document.querySelectorAll('meta[name="apple-mobile-web-app-title"],meta[name="application-name"]').forEach(m=>{ m.content = 'Finger 測試版'; });
@@ -28,6 +31,8 @@ if (window.IS_TEST) {   // 加到主畫面時的名稱和圖示（icon-test.png 
 body{margin:0;background:var(--bg);font-family:'Inter','Noto Sans TC',system-ui,sans-serif;color:#000;white-space:nowrap}
 input,select,button{font:inherit}
 input[type=date]{text-align:center}input::-webkit-date-and-time-value{text-align:center}
+/* 測試版：iPhone 狀態列的底色取自 body，所以 body 用橘色；#root 蓋回原本的底色，畫面兩側才不會變橘 */
+html.is-test body{background:#F59E0B}html.is-test #root{background:var(--bg);min-height:100vh}
 .no-sb::-webkit-scrollbar{display:none}.no-sb{scrollbar-width:none}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){main{animation:none!important}}
@@ -60,8 +65,8 @@ const firebaseConfig = IS_TEST ? {
   appId: "1:254228420391:web:8f556a4e3803beb2437b02"
 };
 const PX_BASE = IS_TEST ? '/finger/' : '';   // 測試版直接讀正式版的 prices.json、names.json，不用另外跑排程
-// 測試版標示：橘色連狀態列一起填滿；iPhone 會把狀態列下方一小段畫面模糊掉，所以文字靠下放
-const TestBar = () => IS_TEST ? <div className="w-full shrink-0 flex items-end justify-center text-[13px] leading-5 font-semibold" style={{background:'#F59E0B',color:'#412402',boxSizing:'border-box',height:'calc(env(safe-area-inset-top,0px) + 40px)',marginTop:'calc(-1 * env(safe-area-inset-top,0px))',paddingBottom:7}}>測試版・資料和正式版分開</div> : null;
+// 測試版標示：橘色連狀態列一起填滿；iPhone 會把狀態列下方一小段畫面模糊掉，範圍約 30px，所以文字放在 35px 以下
+const TestBar = () => IS_TEST ? <div className="w-full shrink-0 flex items-end justify-center text-[13px] leading-5 font-semibold" style={{background:'#F59E0B',color:'#412402',boxSizing:'border-box',height:'calc(env(safe-area-inset-top,0px) + 62px)',marginTop:'calc(-1 * env(safe-area-inset-top,0px))',paddingBottom:7}}>測試版・資料和正式版分開</div> : null;
 const CONFIGURED = !firebaseConfig.apiKey.startsWith('YOUR_');
 let auth=null, db=null;
 if (CONFIGURED) { firebase.initializeApp(firebaseConfig); auth=firebase.auth(); db=firebase.firestore(); }
@@ -2149,7 +2154,7 @@ function App() {
       </button>
     </header>
     {menu&&<div className="fixed inset-0 z-30" onClick={()=>setMenu(false)}>
-      <div className="absolute left-4 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 text-sm" style={{top:'calc(env(safe-area-inset-top,0px) + '+(IS_TEST?100:75)+'px)'}} onClick={e=>e.stopPropagation()}>
+      <div className="absolute left-4 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 text-sm" style={{top:'calc(env(safe-area-inset-top,0px) + '+(IS_TEST?122:75)+'px)'}} onClick={e=>e.stopPropagation()}>
         {CONFIGURED&&auth.currentUser&&<div className="px-3 py-1 text-xs text-zinc-500">{auth.currentUser.email}</div>}
         {CONFIGURED?<button onClick={()=>{setMenu(false);auth.signOut();}} className="px-3 py-2 w-full text-left font-medium">登出</button>:<div className="px-3 py-2 text-zinc-500">尚未設定 Firebase</div>}
       </div></div>}
