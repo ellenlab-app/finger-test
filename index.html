@@ -12,8 +12,6 @@
 /* 正式版和測試版共用同一份 index.html，由網址決定：/finger-test/ 或本機 → 測試版；其他網址一律是正式版 */
 window.IS_TEST = /^\/finger-test(\/|$)/.test(location.pathname) || ['localhost','127.0.0.1'].includes(location.hostname);
 if (window.IS_TEST) {
-  document.documentElement.classList.add('is-test');   // 狀態列底色用橘色（見 style 的 .is-test）
-  document.head.insertAdjacentHTML('beforeend','<meta name="theme-color" content="#F59E0B">');
   // 加到主畫面時的名稱和圖示（icon-test.png 只放在 finger-test）
   document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]').forEach(l=>{ l.href = 'icon-test.png'; });
   document.title = 'Finger 測試版';
@@ -31,8 +29,6 @@ if (window.IS_TEST) {
 body{margin:0;background:var(--bg);font-family:'Inter','Noto Sans TC',system-ui,sans-serif;color:#000;white-space:nowrap}
 input,select,button{font:inherit}
 input[type=date]{text-align:center}input::-webkit-date-and-time-value{text-align:center}
-/* 測試版：iPhone 狀態列的底色取自 body，所以 body 用橘色；#root 蓋回原本的底色，畫面兩側才不會變橘 */
-html.is-test body{background:#F59E0B}html.is-test #root{background:var(--bg);min-height:100vh}
 .no-sb::-webkit-scrollbar{display:none}.no-sb{scrollbar-width:none}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){main{animation:none!important}}
@@ -65,8 +61,8 @@ const firebaseConfig = IS_TEST ? {
   appId: "1:254228420391:web:8f556a4e3803beb2437b02"
 };
 const PX_BASE = IS_TEST ? '/finger/' : '';   // 測試版直接讀正式版的 prices.json、names.json，不用另外跑排程
-// 測試版標示：橘色連狀態列一起填滿；iPhone 會把狀態列下方一小段畫面模糊掉，範圍約 30px，所以文字放在 35px 以下
-const TestBar = () => IS_TEST ? <div className="w-full shrink-0 flex items-end justify-center text-[13px] leading-5 font-semibold" style={{background:'#F59E0B',color:'#412402',boxSizing:'border-box',height:'calc(env(safe-area-inset-top,0px) + 62px)',marginTop:'calc(-1 * env(safe-area-inset-top,0px))',paddingBottom:7}}>測試版・資料和正式版分開</div> : null;
+// 測試版標示：標題旁的小標籤，只在測試版出現；abs＝浮在標題右邊，不影響標題置中
+const TestTag = ({abs}) => IS_TEST ? <span className={`px-[7px] rounded-full text-[11px] leading-[18px] font-semibold whitespace-nowrap ${abs?'absolute left-full top-1/2 -translate-y-1/2 ml-1.5':'inline-block ml-1.5'}`} style={{background:'#FAC775',color:'#412402'}}>測試版</span> : null;
 const CONFIGURED = !firebaseConfig.apiKey.startsWith('YOUR_');
 let auth=null, db=null;
 if (CONFIGURED) { firebase.initializeApp(firebaseConfig); auth=firebase.auth(); db=firebase.firestore(); }
@@ -1763,8 +1759,7 @@ function LoginScreen() {
     else copyUrl();   // iOS 的 IG／FB 沒有可靠的跳轉方式：改成複製網址
   };
   if(inApp) return (<div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center px-6 text-center">
-    <div className="absolute inset-x-0 top-0" style={{paddingTop:'env(safe-area-inset-top,0px)'}}><TestBar/></div>
-    <h1 className="text-xl font-semibold m-0">Finger</h1>
+    <h1 className="relative text-xl font-semibold m-0">Finger<TestTag abs/></h1>
     <div className="mt-4 w-full max-w-sm rounded-xl bg-amber-50 text-amber-800 px-3 py-3.5">
       <Fit center className="text-sm font-semibold"><span className="inline-flex items-center gap-1.5"><Ic n="triangle-alert" s={16}/>請改用 Safari 或 Chrome 開啟</span></Fit>
       <Fit center className="text-[13px] mt-1.5">此 App 內建的瀏覽器無法使用 Google 登入</Fit>
@@ -1777,8 +1772,7 @@ function LoginScreen() {
     </div>
   </div>);
   return (<div className="fixed inset-0 z-50 bg-white flex flex-col items-center justify-center gap-4 px-6 text-center">
-    <div className="absolute inset-x-0 top-0" style={{paddingTop:'env(safe-area-inset-top,0px)'}}><TestBar/></div>
-    <h1 className="text-xl font-semibold m-0">Finger</h1>
+    <h1 className="relative text-xl font-semibold m-0">Finger<TestTag abs/></h1>
     <Fit center className="w-full max-w-sm text-sm text-zinc-500">登入後資料存在雲端，換裝置也能看到</Fit>
     <button onClick={login} className="h-11 px-6 rounded-lg bg-black text-white text-sm font-medium">使用 Google 登入</button>
     {err&&<p className="text-xs text-red-600 m-0 whitespace-normal">{err}</p>}
@@ -1919,8 +1913,7 @@ function Onboard({d,setD}) {
   const last=st===6;
   return (<div className="fixed inset-0 z-[35] bg-white flex flex-col" role="dialog" aria-label="新手引導">
     <div className="w-full max-w-[393px] mx-auto flex flex-col h-full" style={{paddingTop:'env(safe-area-inset-top,0px)'}}>
-      <TestBar/>
-      <div className="px-5 pt-5 pb-2"><div className="flex items-center justify-between mb-2"><span className="text-xs text-zinc-400">{last?'完成':(step<ONB_IN?`認識 Finger ${step+1} / ${ONB_IN}`:`步驟 ${st+1} / 6`)}</span>{!last&&<button onClick={()=>{ tidy(); finish(); }} className="text-xs text-zinc-400">略過全部</button>}</div>
+      <div className="px-5 pt-5 pb-2"><div className="flex items-center justify-between mb-2"><span className="text-xs text-zinc-400">{last?'完成':(step<ONB_IN?`認識 Finger ${step+1} / ${ONB_IN}`:`步驟 ${st+1} / 6`)}<TestTag/></span>{!last&&<button onClick={()=>{ tidy(); finish(); }} className="text-xs text-zinc-400">略過全部</button>}</div>
         <div className="flex gap-1.5">{[0,1,2,3,4,5,6,7,8,9].map(i=><i key={i} className={`h-1 flex-1 rounded-full ${i<=step?'bg-black':'bg-neutral-200'}`}/>)}</div></div>
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-5 py-3">{body()}</div>
       <div className="px-5 pt-3 flex gap-2 border-t border-neutral-200" style={{paddingBottom:'max(16px,env(safe-area-inset-bottom,0px))'}}>
@@ -2142,10 +2135,9 @@ function App() {
   const blank={date:todayISO(),type:'expense',cat:'餐飲',item:'',amt:0,note:''};
 
   return (<div className="relative w-full max-w-[393px] mx-auto min-h-screen bg-white overflow-hidden" style={{paddingTop:'env(safe-area-inset-top,0px)'}}>
-    <TestBar/>
-    <header className={`h-14 relative flex items-center justify-center ${IS_TEST?'mt-1':'mt-[19px]'}`}>
+    <header className="h-14 relative flex items-center justify-center mt-[19px]">
       <button onClick={()=>setProfile(true)} className="absolute left-4 w-6 h-6 flex flex-col justify-center gap-[6px] px-[3px]" aria-label="選單"><i className="block h-0.5 bg-black w-4"/><i className="block h-0.5 bg-black w-3.5"/><i className="block h-0.5 bg-black w-4"/></button>
-      <div className="flex flex-col items-center max-w-[60%]"><h1 className="text-xl font-semibold leading-7 m-0">Finger</h1>
+      <div className="flex flex-col items-center max-w-[60%]"><h1 className="relative text-xl font-semibold leading-7 m-0">Finger<TestTag abs/></h1>
         <div onClick={()=>{if(sync.k==='error'||sync.k==='offline')retryNow();}} aria-label="同步狀態" className={`flex items-center justify-center max-w-full text-[11px] leading-[14px] ${sync.k==='error'?'text-red-500 cursor-pointer':sync.k==='offline'?'text-amber-500 cursor-pointer':'text-zinc-400'}`}>
           {(sync.k==='error'||sync.k==='offline')?<span className="truncate">{sync.t}</span>:<>{d.profile&&d.profile.nick&&<><span className="truncate min-w-0 text-zinc-500">Hi {d.profile.nick}</span><span className="shrink-0 whitespace-pre"> ・ </span></>}<span className="shrink-0 whitespace-nowrap">{sync.t}</span></>}</div></div>
       <button onClick={toggleHide} aria-label={hide?'顯示數字':'隱藏數字'} className="absolute right-4 w-6 h-6 flex items-center justify-center">
@@ -2154,7 +2146,7 @@ function App() {
       </button>
     </header>
     {menu&&<div className="fixed inset-0 z-30" onClick={()=>setMenu(false)}>
-      <div className="absolute left-4 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 text-sm" style={{top:'calc(env(safe-area-inset-top,0px) + '+(IS_TEST?122:75)+'px)'}} onClick={e=>e.stopPropagation()}>
+      <div className="absolute left-4 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 text-sm" style={{top:'calc(env(safe-area-inset-top,0px) + 75px)'}} onClick={e=>e.stopPropagation()}>
         {CONFIGURED&&auth.currentUser&&<div className="px-3 py-1 text-xs text-zinc-500">{auth.currentUser.email}</div>}
         {CONFIGURED?<button onClick={()=>{setMenu(false);auth.signOut();}} className="px-3 py-2 w-full text-left font-medium">登出</button>:<div className="px-3 py-2 text-zinc-500">尚未設定 Firebase</div>}
       </div></div>}
