@@ -60,7 +60,8 @@ const firebaseConfig = IS_TEST ? {
   appId: "1:254228420391:web:8f556a4e3803beb2437b02"
 };
 const PX_BASE = IS_TEST ? '/finger/' : '';   // 測試版直接讀正式版的 prices.json、names.json，不用另外跑排程
-const TestBar = () => IS_TEST ? <div className="w-full shrink-0 text-center text-xs leading-6" style={{background:'#FAC775',color:'#412402'}}>測試版・資料和正式版分開</div> : null;
+// 測試版標示：橘色連狀態列一起填滿；iPhone 會把狀態列下方一小段畫面模糊掉，所以文字靠下放
+const TestBar = () => IS_TEST ? <div className="w-full shrink-0 flex items-end justify-center text-[13px] leading-5 font-semibold" style={{background:'#F59E0B',color:'#412402',boxSizing:'border-box',height:'calc(env(safe-area-inset-top,0px) + 40px)',marginTop:'calc(-1 * env(safe-area-inset-top,0px))',paddingBottom:7}}>測試版・資料和正式版分開</div> : null;
 const CONFIGURED = !firebaseConfig.apiKey.startsWith('YOUR_');
 let auth=null, db=null;
 if (CONFIGURED) { firebase.initializeApp(firebaseConfig); auth=firebase.auth(); db=firebase.firestore(); }
@@ -1679,8 +1680,8 @@ function PageLedger({d,setD,onEdit,onInfo}) {
           <div className="text-[13px] text-zinc-800">{l}・預算 {fmt(b)}</div>
           <div className="h-1.5 rounded-full bg-zinc-100 overflow-hidden my-1.5"><div className="h-full rounded-full" style={{width:Math.min(100,sp/b*100)+'%',background:over?'#7F1D1D':bar}}/></div>
           <div className="flex items-center justify-end gap-2 text-[13px] tabular-nums" style={{color:over?'#7F1D1D':tx}}>
-            {over&&<span className="mr-auto px-1.5 py-px rounded bg-[#7F1D1D] text-white text-[11px] font-semibold">已超支！</span>}
-            <span><span className="text-zinc-500">已花 {fmt(sp)}</span>・剩餘 <b className="font-semibold">{over?'-':''}{fmt(Math.abs(rem))}</b></span></div></div>)
+            {over&&<span className="shrink-0 px-1.5 py-px rounded bg-[#7F1D1D] text-white text-[11px] font-semibold">已超支！</span>}
+            <Fit right className="flex-1 min-w-0 text-right"><span className="text-zinc-500">已花 {fmt(sp)}</span>・剩餘 <b className="font-semibold">{over?'-':''}{fmt(Math.abs(rem))}</b></Fit></div></div>)
         :(<div key={g} className="flex justify-between text-[13px]"><span className="font-semibold text-zinc-800">{l}</span><span className="text-zinc-400">預算未設定</span></div>); })}
     </Card>
     {catEd&&<CatSheet d={d} type={catEd} onSave={saveCats} onClose={()=>setCatEd(null)}/>}
@@ -2137,7 +2138,7 @@ function App() {
 
   return (<div className="relative w-full max-w-[393px] mx-auto min-h-screen bg-white overflow-hidden" style={{paddingTop:'env(safe-area-inset-top,0px)'}}>
     <TestBar/>
-    <header className="h-14 relative flex items-center justify-center mt-[19px]">
+    <header className={`h-14 relative flex items-center justify-center ${IS_TEST?'mt-1':'mt-[19px]'}`}>
       <button onClick={()=>setProfile(true)} className="absolute left-4 w-6 h-6 flex flex-col justify-center gap-[6px] px-[3px]" aria-label="選單"><i className="block h-0.5 bg-black w-4"/><i className="block h-0.5 bg-black w-3.5"/><i className="block h-0.5 bg-black w-4"/></button>
       <div className="flex flex-col items-center max-w-[60%]"><h1 className="text-xl font-semibold leading-7 m-0">Finger</h1>
         <div onClick={()=>{if(sync.k==='error'||sync.k==='offline')retryNow();}} aria-label="同步狀態" className={`flex items-center justify-center max-w-full text-[11px] leading-[14px] ${sync.k==='error'?'text-red-500 cursor-pointer':sync.k==='offline'?'text-amber-500 cursor-pointer':'text-zinc-400'}`}>
@@ -2148,7 +2149,7 @@ function App() {
       </button>
     </header>
     {menu&&<div className="fixed inset-0 z-30" onClick={()=>setMenu(false)}>
-      <div className="absolute left-4 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 text-sm" style={{top:'calc(env(safe-area-inset-top,0px) + '+(IS_TEST?99:75)+'px)'}} onClick={e=>e.stopPropagation()}>
+      <div className="absolute left-4 bg-white border border-neutral-200 rounded-lg shadow-lg p-2 text-sm" style={{top:'calc(env(safe-area-inset-top,0px) + '+(IS_TEST?100:75)+'px)'}} onClick={e=>e.stopPropagation()}>
         {CONFIGURED&&auth.currentUser&&<div className="px-3 py-1 text-xs text-zinc-500">{auth.currentUser.email}</div>}
         {CONFIGURED?<button onClick={()=>{setMenu(false);auth.signOut();}} className="px-3 py-2 w-full text-left font-medium">登出</button>:<div className="px-3 py-2 text-zinc-500">尚未設定 Firebase</div>}
       </div></div>}
