@@ -11,7 +11,8 @@
 <script>
 /* 正式版和測試版共用同一份 index.html，由網址決定：/finger-test/ 或本機 → 測試版；其他網址一律是正式版 */
 window.IS_TEST = /^\/finger-test(\/|$)/.test(location.pathname) || ['localhost','127.0.0.1'].includes(location.hostname);
-if (window.IS_TEST) {   // 加到主畫面時的名稱
+if (window.IS_TEST) {   // 加到主畫面時的名稱和圖示（icon-test.png 只放在 finger-test）
+  document.querySelectorAll('link[rel="apple-touch-icon"],link[rel="icon"]').forEach(l=>{ l.href = 'icon-test.png'; });
   document.title = 'Finger 測試版';
   document.querySelectorAll('meta[name="apple-mobile-web-app-title"],meta[name="application-name"]').forEach(m=>{ m.content = 'Finger 測試版'; });
 }
