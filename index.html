@@ -471,7 +471,7 @@ function applyTrade(p,sp){
   } else {
     if(!(sp.shares>0)||!(sp.price>0)) return {err:'請輸入股數與成交價'};
     const gross=sp.shares*sp.price, fee=sp.fee!=null?sp.fee:autoFee(cur,gross);
-    if(sp.kind==='buy'){ cashT=-r2(toT(gross+fee)); trade={id:uid(),type:'buy',date:sp.date,shares:sp.shares,price:sp.price,fee}; }
+    if(sp.kind==='buy'){ cashT=-r2(toT(gross+fee)); trade={id:uid(),type:'buy',date:sp.date,shares:sp.shares,price:sp.price,fee,...(sp.init?{init:true}:{})}; }   // init = 建檔前就持有，不計入本月投資
     else {
       const tax=sp.tax!=null?sp.tax:autoTax(cur,gross,h?h.ptype:sp.ptype), net=gross-fee-tax;
       if(net<0) return {err:'手續費與交易稅超過成交金額'};
@@ -566,9 +566,9 @@ const fmtDate=iso=>String(iso||'').replace(/-/g,'/');   // 統一「年/月/日�
 // 每月結束後（進入新月份時）：把舊月份的收支整理成「N月收支紀錄」，並清除明細
 // 投資不再手動記帳：每月投資 = 股票持股「本月買進」（台幣，含手續費；有動用銀行時取實際扣款）
 // 另外保留「舊版投資記帳」中沒有對應到持股買進的金額，避免舊資料變少；已對應到持股買進的不重複計算
-const invLinked=(p,t)=>{ const key=String(t.item||'').replace(/^買進\s*/,'').trim().toUpperCase(); return (p.holdings||[]).some(h=>h.ticker===key&&h.trades.some(x=>x.type==='buy'&&x.date===t.date)); };
+const invLinked=(p,t)=>{ const key=String(t.item||'').replace(/^買進\s*/,'').trim().toUpperCase(); return (p.holdings||[]).some(h=>h.ticker===key&&h.trades.some(x=>x.type==='buy'&&!x.init&&x.date===t.date)); };
 const buyTWD=(p,h,t)=>{ if(t.cashT!=null) return -t.cashT; const g=t.shares*t.price+(t.fee||0); return Math.round((h.cur==='USD'?g*(p.fx||32):g)*100)/100; };
-const holdBuys=(p,ym)=>{ let v=0; (p.holdings||[]).forEach(h=>h.trades.forEach(t=>{ if(t.type==='buy'&&t.date.slice(0,7)===ym) v+=buyTWD(p,h,t); })); return v; };
+const holdBuys=(p,ym)=>{ let v=0; (p.holdings||[]).forEach(h=>h.trades.forEach(t=>{ if(t.type==='buy'&&!t.init&&t.date.slice(0,7)===ym) v+=buyTWD(p,h,t); })); return v; };
 function monthInvest(p,ym){
   let v=holdBuys(p,ym);
   (p.tx||[]).forEach(t=>{ if(t.type==='invest'&&t.date.slice(0,7)===ym&&!invLinked(p,t)) v+=t.amt; });
@@ -1087,11 +1087,11 @@ function RecForm({h,onSave,onClose}) {   // 新增定期定額（提醒用）：
 }
 function StockForm({kind,d,hid,onSubmit,onClose}) {   // 簡易模式：平常只填股數與價格；日期／手續費／稅／銀行連動收在「進階」，預設手續費與稅為 0（不假裝比證券 app 更精準）
   const isNew=kind==='new', h=hid?d.holdings.find(x=>x.id===hid):null, hv=h?holdVals(h):null;
-  const [ticker,setTicker]=useState(''), [sname,setSname]=useState(''), [cur0,setCur]=useState('TWD'), [shares,setShares]=useState(0), [price,setPrice]=useState(0), [cost,setCost]=useState(0), [amt,setAmt]=useState(0), [date,setDate]=useState(todayISO()), [type,setType]=useState(isNew?'buy':kind), [acct,setAcct]=useState(''), [link,setLink]=useState(false), [fee,setFee]=useState(0), [tax,setTax]=useState(0), [adv,setAdv]=useState(false);
+  const [ticker,setTicker]=useState(''), [sname,setSname]=useState(''), [cur0,setCur]=useState('TWD'), [shares,setShares]=useState(0), [price,setPrice]=useState(0), [cost,setCost]=useState(0), [amt,setAmt]=useState(0), [date,setDate]=useState(todayISO()), [type,setType]=useState(isNew?'buy':kind), [acct,setAcct]=useState(''), [link,setLink]=useState(false), [fee,setFee]=useState(0), [tax,setTax]=useState(0), [adv,setAdv]=useState(false), [old,setOld]=useState(true);   // old：新增持股時「之前就持有」（預設）
   const [aSh,setASh]=useState(hv?Math.round(hv.sh*1000)/1000:0), [aAvg,setAAvg]=useState(hv?Math.round(hv.avg*10000)/10000:0);
   const cur=h?h.cur:cur0;
   const dt=dateOrToday(adv?date:todayISO());   // 日期收在進階；沒展開就用今天
-  const spec=isNew?{kind:'buy',ticker:ticker.trim().toUpperCase(),name:sname||undefined,cur,ptype:'stock',date:todayISO(),shares,price:cost,fee:0,noBank:true,price0:price||cost}
+  const spec=isNew?{kind:'buy',ticker:ticker.trim().toUpperCase(),name:sname||undefined,cur,ptype:'stock',date:todayISO(),shares,price:cost,fee:0,noBank:true,price0:price||cost,init:old}
     :type==='adj'?{kind:'adj',hid,date:todayISO(),shares:aSh,price:aAvg,noBank:true}
     :{kind:type,hid,date:dt,shares,price,fee:type==='div'?undefined:fee,tax:type==='sell'?tax:undefined,amt,acct,noBank:!(adv&&link)};   // 預設不動銀行；進階裡勾選連動才扣款／入帳
   const ready=isNew?(ticker.trim()&&shares>0&&cost>0):type==='adj'?(aSh>=0&&(aSh===0||aAvg>0)):(type==='div'?amt>0:(shares>0&&price>0))&&(!(adv&&link)||!!acct);
@@ -1107,6 +1107,7 @@ function StockForm({kind,d,hid,onSubmit,onClose}) {   // 簡易模式：平常�
       {L('持有股數',<NumBox value={shares} onChange={setShares} className={nb}/>)}
       {L('平均買入成本',<NumBox value={cost} onChange={setCost} className={nb}/>)}
       {L('現價（可留空，之後再更新）',<NumBox value={price} onChange={setPrice} className={nb}/>)}
+      {L('這些股票是',<><div className="flex gap-2"><Pill full on={old} onClick={()=>setOld(true)}>之前就持有</Pill><Pill full on={!old} onClick={()=>setOld(false)}>本月買進</Pill></div><div className="text-[11px] text-zinc-400 mt-1.5">{old?'不計入本月投資':'會計入本月投資'}</div></>)}
     </>:<>
       <div className="flex gap-2">{[['buy','加碼'],['sell','減碼'],['div','股息'],['adj','校正']].map(([k,l])=><Pill key={k} on={type===k} onClick={()=>{setType(k);setFee(0);setTax(0);}}>{l}</Pill>)}</div>
       {type==='adj'?<>
@@ -1117,7 +1118,7 @@ function StockForm({kind,d,hid,onSubmit,onClose}) {   // 簡易模式：平常�
         {L(`目前持有 ${Math.round(hv.sh*1000)/1000} 股・${type==='buy'?'這次買進股數':'這次賣出股數'}`,<NumBox value={shares} onChange={setShares} className={nb}/>)}
         {L(`成交價（${cur}）`,<NumBox value={price} onChange={setPrice} className={nb}/>)}
         {type==='sell'&&<div className="text-[10px] text-zinc-400 whitespace-normal leading-4">已實現損益以目前平均成本估算，不含手續費與稅，可能和證券 app 略有差異。</div>}</>}
-      {type!=='adj'&&<button type="button" onClick={()=>setAdv(v=>!v)} className="text-xs text-zinc-500 text-left">{adv?'收起進階':'進階：日期、手續費、稅、銀行'}</button>}
+      {type!=='adj'&&<button type="button" onClick={()=>setAdv(v=>!v)} aria-expanded={adv} className="h-11 w-full rounded-lg border border-neutral-200 px-3 flex items-center gap-2 text-left"><span className="text-sm font-medium shrink-0">進階設定</span><span className="flex-1 min-w-0 truncate text-xs text-zinc-500">{type==='buy'?'日期、手續費、銀行':type==='sell'?'日期、手續費、稅、銀行':'日期、銀行'}</span><Chev open={adv}/></button>}
       {type!=='adj'&&adv&&<>
         {L('日期',<DateBox required value={date} onChange={setDate}/>)}
         {type!=='div'&&L('手續費（預設 0）',<NumBox value={fee} onChange={setFee} className={nb}/>)}
@@ -1855,7 +1856,7 @@ function Onboard({d,setD}) {
   const c=calcAssets(d), salary=d.salary||0;
   const inc=monthInc(d), bal=inc-(rows?sumBy(rows,r=>r.amt):0);
   const canAdd=sf.ticker.trim()&&sf.shares>0&&sf.cost>0;
-  const addStock=()=>{ const sp={kind:'buy',ticker:sf.ticker.trim().toUpperCase(),name:sf.name||undefined,cur:sf.cur,ptype:'stock',date:todayISO(),shares:sf.shares,price:sf.cost,fee:0,noBank:true,price0:sf.price||sf.cost}; const r=applyTrade(d,sp); if(r.err){alert(r.err);return;} setD(p=>{const r2=applyTrade(p,sp);return r2.err?p:r2.p;}); setSf(s=>({...s,ticker:'',name:'',shares:0,cost:0,price:0})); };
+  const addStock=()=>{ const sp={kind:'buy',ticker:sf.ticker.trim().toUpperCase(),name:sf.name||undefined,cur:sf.cur,ptype:'stock',date:todayISO(),shares:sf.shares,price:sf.cost,fee:0,noBank:true,price0:sf.price||sf.cost,init:true}; const r=applyTrade(d,sp); if(r.err){alert(r.err);return;} setD(p=>{const r2=applyTrade(p,sp);return r2.err?p:r2.p;}); setSf(s=>({...s,ticker:'',name:'',shares:0,cost:0,price:0})); };
   const setAccF=(id,patch)=>setD(p=>({...p,accounts:p.accounts.map(x=>x.id===id?{...x,...patch}:x)}));
   const lab='text-xs text-zinc-500 mb-1', tit=(n,t)=><div className="text-lg font-semibold mb-1"><TT n={ONB_STEPS[n][0]} s={22}>{t}</TT></div>;
   const body=()=>{
