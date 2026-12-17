@@ -689,6 +689,19 @@ function Fit({children,className='',style,center,right}) {
   },[]);
   return <div ref={w} className={`overflow-hidden whitespace-nowrap ${className}`}><span ref={i} className="inline-block origin-left" style={style}>{children}</span></div>;
 }
+// 使用者自己取的名稱：稍長 → 一行微縮（同 Fit）；要縮到八成以下才放得下 → 改用小一點的字換行，最多兩行
+function FitName({children,className='',one='text-sm'}) {
+  const w=useRef(null), m=useRef(null), [two,setTwo]=useState(false);
+  const run=()=>{ const a=w.current,b=m.current; if(a&&b&&a.clientWidth>0) setTwo(b.offsetWidth*.8>a.clientWidth); };
+  const runRef=useRef(run); runRef.current=run;
+  useLayoutEffect(run);
+  useEffect(()=>{ let ro=null,dead=false; const f=()=>{if(!dead)runRef.current();};
+    try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(f); }catch(e){}
+    try{ if(window.ResizeObserver&&w.current){ ro=new ResizeObserver(f); ro.observe(w.current); } }catch(e){}
+    return ()=>{dead=true; if(ro) ro.disconnect();}; },[]);
+  return <div ref={w} className={`relative min-w-0 overflow-hidden ${className}`}><span ref={m} aria-hidden="true" className={`absolute left-0 top-0 invisible whitespace-nowrap ${one}`}>{children}</span>
+    {two?<span className="whitespace-normal break-words line-clamp-2 text-[11px] leading-[14px]">{children}</span>:<Fit className={one}>{children}</Fit>}</div>;
+}
 function FitGroup({className='',children}) {   // 同一區塊的數字統一縮放：以最寬的那個為準，大家同樣大小
   const g=useRef(null);
   const run=()=>{
@@ -1274,7 +1287,7 @@ function PageDetail({d,setD,c}) {
       {d.accounts.map((ac,ai)=>{const inf=acctInfo(ac);return (
         <div key={ac.id} className={ai<d.accounts.length-1?'border-b-[0.5px] border-neutral-300':''}>
           <div className="h-14 flex items-center gap-2 cursor-pointer" onClick={()=>tog(ac.id)}>
-            <div className="flex-1 min-w-0 flex items-center gap-1"><Fit className="text-sm leading-5 min-w-0">{ac.name}</Fit>{(()=>{ const tg=[...(inf.tag?[[inf.tag,inf.tag==='生息'?'生':'普',inf.tag==='生息'?'bg-green-100 text-green-700':'bg-neutral-100 text-zinc-500']]:[]),...(ac.fixed>0?[['定存','定','bg-green-700 text-white']]:[]),...(payIds(d).includes(ac.id)?[['基金出金','未','bg-orange-100 text-orange-700']]:[])], tw=s=>[...s].reduce((w,ch)=>w+(ch.charCodeAt(0)>255?12:6.5),0), full=sumBy(tg,x=>[...x[0]].length*8+12), one=tg.length>2||tw(ac.name)+full>124;   // 名稱＋完整標籤放不下（或超過兩個標籤）→ 標籤只顯示一個字，名稱優先
+            <div className="flex-1 min-w-0 flex items-center gap-1"><FitName one="text-sm leading-5">{ac.name}</FitName>{(()=>{ const tg=[...(inf.tag?[[inf.tag,inf.tag==='生息'?'生':'普',inf.tag==='生息'?'bg-green-100 text-green-700':'bg-neutral-100 text-zinc-500']]:[]),...(ac.fixed>0?[['定存','定','bg-green-700 text-white']]:[]),...(payIds(d).includes(ac.id)?[['基金出金','未','bg-orange-100 text-orange-700']]:[])], tw=s=>[...s].reduce((w,ch)=>w+(ch.charCodeAt(0)>255?12:6.5),0), full=sumBy(tg,x=>[...x[0]].length*8+12), one=tg.length>2||tw(ac.name)+full>124;   // 名稱＋完整標籤放不下（或超過兩個標籤）→ 標籤只顯示一個字，名稱優先
         const shortCls={生:'bg-green-100 text-green-700',定:'bg-green-700 text-white',未:'bg-orange-400 text-white',普:'bg-neutral-200 text-zinc-600'};
         return tg.map(([full,ch,cls])=><span key={full} className={`text-[8px] leading-4 px-1 rounded shrink-0 ${one?shortCls[ch]:cls}`}>{one?ch:full}</span>); })()}</div>
             <div className="w-[76px] min-w-0 text-right"><Fit right className="text-sm text-black/60">{fmt(acctTotal(ac))}</Fit></div>
@@ -1315,7 +1328,7 @@ function PageDetail({d,setD,c}) {
             </div>
             {(()=>{const src=PX&&(h.cur==='USD'?PX.us:PX.tw), ok=src&&src.px&&src.px[String(h.ticker||'').trim().toUpperCase()]>0; return PX&&!ok&&<div className="text-[11px] text-zinc-400 mt-1">找不到自動報價，請手動輸入現價</div>;})()}
             <div className="flex items-center justify-between mt-2"><span className="text-xs font-semibold text-zinc-500"><TT n="calendar-sync">定期定額</TT></span><BI gray n="message-circle-plus" label="新增定期定額" onClick={()=>setRecForm(h.id)}/></div>
-            {!recOf(h).length&&<div className="text-[11px] text-zinc-400 py-1">尚未設定。設定後，每月到扣款日開啟 app 時，主頁會提醒你輸入買到的股數。</div>}
+            {!recOf(h).length&&<div className="text-[11px] text-zinc-400 py-1">尚未設定，設定後每月扣款日會提醒你</div>}
             {recOf(h).map(r=>{ const ac=d.accounts.find(a=>a.id===r.acct), amt=r.shares>0?`${Math.round(r.shares*1000)/1000} 股 @ ${Math.round((r.price>0?r.price:r.total/r.shares)*100)/100}`:(r.total>0?fmtC(r.total,h.cur):'未填金額');
               return (<div key={r.id} className="flex items-center gap-2 py-1 text-xs border-b-[0.5px] border-neutral-200">
                 <span className="w-[70px] text-center">每月 {r.day} 號</span><span className="w-9 font-medium text-blue-600">定額</span>
@@ -1355,7 +1368,7 @@ function PageDetail({d,setD,c}) {
           {open.inc&&<div className="pb-2">
             <div className="flex gap-2 items-center py-1"><div className="flex-1 min-w-0 h-9 px-3 flex items-center rounded-lg border border-neutral-200 bg-neutral-50 text-sm text-zinc-600">薪水（每月）</div><NumBox value={d.salary||0} onChange={v=>setD(p=>({...p,salary:v}))} className="w-24 h-9 px-3 text-sm"/><span className="w-9 h-9 shrink-0"/></div>
             {(d.incomes||[]).map(x=>(<div key={x.id} className="py-1">
-              <div className="flex gap-2 items-center"><Txt value={x.name} onChange={v=>updInc(x.id,{name:v})} ph="名稱（例如：租金）" className="flex-1 min-w-0"/>
+              <div className="flex gap-2 items-center"><Txt value={x.name} onChange={v=>updInc(x.id,{name:v})} ph="例如：租金" className="flex-1 min-w-0"/>
                 <NumBox value={x.amt} onChange={v=>updInc(x.id,{amt:v})} className="w-24 h-9 px-3 text-sm"/>
                 <button type="button" aria-label="刪除收入項目" onClick={()=>setD(p=>({...p,incomes:(p.incomes||[]).filter(y=>y.id!==x.id)}))} className="w-9 h-9 shrink-0 rounded-lg border border-neutral-200 bg-white text-xs font-medium text-red-600">✕</button></div>
               <label className="flex items-center gap-2 pt-1 pl-1 text-xs text-zinc-600"><input type="checkbox" checked={!!x.retire} onChange={e=>updInc(x.id,{retire:e.target.checked})}/>退休後仍持續</label></div>))}
@@ -1693,7 +1706,7 @@ function PageLedger({d,setD,onEdit,onInfo}) {
         <SwipeRow key={t.id} open={openId&&openId.id===t.id?openId.side:null} onOpen={side=>setOpenId({id:t.id,side})} onClose={()=>setOpenId(null)} onEdit={()=>{setOpenId(null);onEdit(t);}}>
           <div className={`${RC} h-9`}>
             <i className={`absolute left-[2px] top-1/2 -translate-y-1/2 w-[5px] h-[5px] rounded-full ${t.type==='income'?'bg-green-500':t.type==='invest'?'bg-purple-500':'bg-red-500'}`}/>
-            <Fit className="min-w-0 text-left text-xs font-medium text-zinc-500">{fmtMD(t.date)}</Fit><Fit className="min-w-0 text-left text-[13px] font-semibold text-zinc-900">{catLabel(d,t.type,t.cat)}</Fit><Fit className="min-w-0 text-left text-[13px] font-medium text-zinc-900">{t.item}</Fit><Fit right className="min-w-0 mr-1 text-right text-sm font-medium text-zinc-900 tabular-nums">{fmt(t.amt)}</Fit>
+            <Fit className="min-w-0 text-left text-xs font-medium text-zinc-500">{fmtMD(t.date)}</Fit><Fit className="min-w-0 text-left text-[13px] font-semibold text-zinc-900">{catLabel(d,t.type,t.cat)}</Fit><FitName className="text-left font-medium text-zinc-900" one="text-[13px]">{t.item}</FitName><Fit right className="min-w-0 mr-1 text-right text-sm font-medium text-zinc-900 tabular-nums">{fmt(t.amt)}</Fit>
             <button onClick={e=>{e.stopPropagation();onInfo(t);}} aria-label="備註" className={`w-3.5 h-3.5 justify-self-center rounded-full text-white text-[9px] font-bold flex items-center justify-center ${t.note?'bg-blue-500':'bg-neutral-300'}`}>i</button>
           </div>
         </SwipeRow>))}
@@ -2179,8 +2192,8 @@ function App() {
       <div><div className="text-xs text-zinc-500 mb-1">生日（用來計算 FIRE 達成年齡）</div><DateBox clearable value={d.profile.birth} onChange={v=>setD(p=>({...p,profile:{...p.profile,birth:v}}))}/></div>
       {CONFIGURED&&auth.currentUser&&<div className="text-xs text-zinc-500">{auth.currentUser.email}</div>}
       <div className="flex flex-col gap-2"><div className="text-xs text-zinc-500">資料備份</div>
-        <button onClick={exportData} className="h-11 rounded-lg border border-neutral-200 text-sm font-medium flex items-center justify-center gap-1.5"><Ic n="download" s={16}/>匯出資料</button>
-        <button onClick={()=>fileRef.current&&fileRef.current.click()} className="h-11 rounded-lg border border-neutral-200 text-sm font-medium flex items-center justify-center gap-1.5"><Ic n="upload" s={16}/>匯入資料</button>
+        <button onClick={exportData} className="h-11 rounded-lg border border-neutral-200 text-sm font-medium flex items-center justify-center gap-1.5"><Ic n="upload" s={16}/>匯出資料</button>
+        <button onClick={()=>fileRef.current&&fileRef.current.click()} className="h-11 rounded-lg border border-neutral-200 text-sm font-medium flex items-center justify-center gap-1.5"><Ic n="download" s={16}/>匯入資料</button>
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={pickImport}/>
         <div className="text-xs text-zinc-400 whitespace-normal">匯出的檔案可以備份，或搬到另一個帳號</div>
         {ioMsg&&<div className={`text-xs rounded-lg px-3 py-2 whitespace-normal leading-5 ${ioMsg.ok?'bg-green-50 text-green-700':'bg-red-50 text-red-700'}`}>{ioMsg.t}</div>}
