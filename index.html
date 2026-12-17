@@ -569,11 +569,13 @@ const fmtDate=iso=>String(iso||'').replace(/-/g,'/');   // 統一「年/月/日�
 const invLinked=(p,t)=>{ const key=String(t.item||'').replace(/^買進\s*/,'').trim().toUpperCase(); return (p.holdings||[]).some(h=>h.ticker===key&&h.trades.some(x=>x.type==='buy'&&!x.init&&x.date===t.date)); };
 const buyTWD=(p,h,t)=>{ if(t.cashT!=null) return -t.cashT; const g=t.shares*t.price+(t.fee||0); return Math.round((h.cur==='USD'?g*(p.fx||32):g)*100)/100; };
 const holdBuys=(p,ym)=>{ let v=0; (p.holdings||[]).forEach(h=>h.trades.forEach(t=>{ if(t.type==='buy'&&!t.init&&t.date.slice(0,7)===ym) v+=buyTWD(p,h,t); })); return v; };
-function monthInvest(p,ym){
-  let v=holdBuys(p,ym);
-  (p.tx||[]).forEach(t=>{ if(t.type==='invest'&&t.date.slice(0,7)===ym&&!invLinked(p,t)) v+=t.amt; });
-  return v;
+function investRows(p,ym){   // 該月投資的逐筆來源：持股買進（不含建檔前就持有）＋ 尚未對應到持股的舊投資記帳
+  const out=[];
+  (p.holdings||[]).forEach(h=>h.trades.forEach(t=>{ if(t.type==='buy'&&!t.init&&t.date.slice(0,7)===ym) out.push({id:h.id+t.id,name:h.ticker,sub:holdLabel(h),date:t.date,shares:t.shares,price:t.price,cur:h.cur,v:buyTWD(p,h,t)}); }));
+  (p.tx||[]).forEach(t=>{ if(t.type==='invest'&&t.date.slice(0,7)===ym&&!invLinked(p,t)) out.push({id:'tx'+t.id,name:t.item||'投資',date:t.date,v:t.amt}); });
+  return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
+const monthInvest=(p,ym)=>sumBy(investRows(p,ym),r=>r.v);   // 總額與明細同一個來源，兩邊一定相同
 function archiveOldMonths(p){
   const now=todayISO().slice(0,7), old=p.tx.filter(t=>t.date.slice(0,7)<now);
   if(!old.length) return p;
@@ -1647,7 +1649,22 @@ function CatSheet({d,type,onSave,onClose}) {   // 編輯分類：原有分類只
     </div>
   </Sheet>);
 }
+function InvestSheet({d,ym,onClose}) {   // 本月投資明細（只能看；修改或刪除在資產細節的持股）
+  const rows=investRows(d,ym), tot=sumBy(rows,r=>r.v), plan=catOf(d,'投資理財'), gap=Math.round(tot)-Math.round(plan);
+  const px=r=>(r.cur==='USD'?'US$':'')+nf(r.price,2);
+  return (<Sheet title="本月投資明細" onClose={onClose}>
+    {!rows.length?<div className="text-xs text-zinc-400 py-3">本月還沒有買進紀錄</div>:<>
+      {rows.map(r=><div key={r.id} className="grid grid-cols-[minmax(0,1fr)_110px] gap-2 items-center py-2 border-b-[0.5px] border-neutral-200">
+        <div className="min-w-0"><Fit className="text-sm leading-5"><span className="font-semibold">{r.name}</span>{r.sub&&<span className="text-xs text-zinc-500 ml-1.5">{r.sub}</span>}</Fit><Fit className="text-[11px] leading-4 text-zinc-500 tabular-nums">{fmtMD(r.date)}{r.shares>0&&!HIDE?`・${nf(r.shares,3)} 股 @ ${px(r)}`:''}</Fit></div>
+        <Fit right className="min-w-0 text-right text-sm font-semibold tabular-nums">{fmt(r.v)}</Fit></div>)}
+      <div className="flex items-center justify-between gap-3 pt-3 text-sm font-semibold"><span>合計</span><Fit right className="min-w-0 flex-1 text-right text-purple-600 tabular-nums">{fmt(tot)}</Fit></div></>}
+    {plan>0&&<div className="mt-3 rounded-lg bg-neutral-100 px-3 py-2 text-[13px] leading-6 tabular-nums">
+      <div className="flex justify-between gap-3 text-zinc-600"><span>每月計畫（投資理財）</span><span>{fmt(plan)}</span></div>
+      <div className="flex justify-between gap-3 font-semibold"><span>{gap>0?'比計畫多':gap<0?'還差':'剛好達成計畫'}</span>{gap!==0&&<span>{fmt(Math.abs(gap))}</span>}</div></div>}
+  </Sheet>);
+}
 function PageLedger({d,setD,onEdit,onInfo}) {
+  const [invOpen,setInvOpen]=useState(false);
   const [openId,setOpenId]=useState(null);   // {id,side}
   const [hist,setHist]=useState(false);
   const [catEd,setCatEd]=useState(null);   // 分類編輯（'expense'|'income'）
@@ -1682,8 +1699,9 @@ function PageLedger({d,setD,onEdit,onInfo}) {
     <Card className="h-[102px] px-2 grid grid-cols-3 gap-2 items-center text-center">
       <div className="min-w-0"><div className="text-sm font-semibold leading-5">本月總收入</div><Fit className="text-lg font-semibold leading-7 text-green-700 mt-1">{fmt(tI)}</Fit></div>
       <div className="min-w-0"><div className="text-sm font-semibold leading-5">本月總支出</div><Fit className="text-lg font-semibold leading-7 text-red-600 mt-1">{fmt(tE)}</Fit></div>
-      <div className="min-w-0"><div className="text-sm font-semibold leading-5">本月投資</div><Fit className="text-lg font-semibold leading-7 text-purple-600 mt-1">{fmt(tV)}</Fit></div>
+      <button type="button" onClick={()=>setInvOpen(true)} aria-label="本月投資明細" className="min-w-0 text-center"><div className="text-sm font-semibold leading-5"><span className="relative">本月投資<span className="absolute left-full top-1/2 -translate-y-1/2 -ml-0.5"><Chev/></span></span></div><Fit className="text-lg font-semibold leading-7 text-purple-600 mt-1">{fmt(tV)}</Fit></button>
     </Card>
+    {invOpen&&<InvestSheet d={d} ym={ym} onClose={()=>setInvOpen(false)}/>}
     <div className="flex gap-3">
       <Stat type="income" title="收入統計" color="text-[#246B43]" bg="bg-[#E8F3EB]" cat="text-[#315B43]" sec="text-[#718C79]" rows={iRows}/>
       <Stat type="expense" title="支出統計" color="text-[#A63838]" bg="bg-[#F8EAEA]" cat="text-[#684747]" sec="text-[#9B7777]" rows={eRows}/>
