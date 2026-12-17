@@ -1100,7 +1100,7 @@ function StockForm({kind,d,hid,onSubmit,onClose}) {   // 簡易模式：平常�
   const r=ready?applyTrade(d,spec):{}, err=r.err||'';
   const L=(t,ch)=><div><div className="text-xs text-zinc-500 mb-1">{t}</div>{ch}</div>;
   const nb="w-full h-10 px-3 text-sm text-left", sel="h-10 w-full rounded-lg border border-neutral-200 px-3 text-sm bg-white";
-  const bankSel=L('同步更新銀行餘額',<div className="flex flex-col gap-2"><div className="flex gap-2"><Pill on={!link} onClick={()=>setLink(false)}>不動銀行（預設）</Pill><Pill on={link} onClick={()=>setLink(true)}>{type==='buy'?'從帳戶扣款':'入帳到帳戶'}</Pill></div>
+  const bankSel=L('同步更新銀行餘額',<div className="flex flex-col gap-2"><div className="flex gap-2 [&>button:not(.bg-black)]:bg-white"><Pill on={!link} onClick={()=>setLink(false)}>不動銀行（預設）</Pill><Pill on={link} onClick={()=>setLink(true)}>{type==='buy'?'從帳戶扣款':'入帳到帳戶'}</Pill></div>
     {link&&<select value={acct} onChange={e=>setAcct(e.target.value)} className={sel}><option value="">請選擇帳戶</option>{d.accounts.map(a=><option key={a.id} value={a.id}>{a.name}（活存 {money(a.demand)}）</option>)}</select>}</div>);
   return (<Sheet title={isNew?'新增持股':'更新持股'} onClose={onClose}><div className="flex flex-col gap-3">
     {isNew?<>
@@ -1120,12 +1120,13 @@ function StockForm({kind,d,hid,onSubmit,onClose}) {   // 簡易模式：平常�
         {L(`目前持有 ${Math.round(hv.sh*1000)/1000} 股・${type==='buy'?'這次買進股數':'這次賣出股數'}`,<NumBox value={shares} onChange={setShares} className={nb}/>)}
         {L(`成交價（${cur}）`,<NumBox value={price} onChange={setPrice} className={nb}/>)}
         {type==='sell'&&<div className="text-[10px] text-zinc-400 whitespace-normal leading-4">已實現損益以目前平均成本估算，不含手續費與稅，可能和證券 app 略有差異。</div>}</>}
-      {type!=='adj'&&<button type="button" onClick={()=>setAdv(v=>!v)} aria-expanded={adv} className="h-11 w-full rounded-lg border border-neutral-200 px-3 flex items-center gap-2 text-left"><span className="text-sm font-medium shrink-0">進階設定</span><span className="flex-1 min-w-0 truncate text-xs text-zinc-500">{type==='buy'?'日期、手續費、銀行':type==='sell'?'日期、手續費、稅、銀行':'日期、銀行'}</span><Chev open={adv}/></button>}
-      {type!=='adj'&&adv&&<>
+      {type!=='adj'&&<div className={`rounded-lg border border-neutral-200 ${adv?'bg-neutral-100':''}`}>   {/* 進階設定：標題與展開的欄位在同一個底色區塊內 */}
+        <button type="button" onClick={()=>setAdv(v=>!v)} aria-expanded={adv} className="h-11 w-full px-3 flex items-center gap-2 text-left"><span className="text-sm font-medium shrink-0">進階設定</span><span className="flex-1 min-w-0 truncate text-xs text-zinc-500">{type==='buy'?'日期、手續費、銀行':type==='sell'?'日期、手續費、稅、銀行':'日期、銀行'}</span><Chev open={adv}/></button>
+        {adv&&<div className="px-3 pb-3 flex flex-col gap-3">
         {L('日期',<DateBox required value={date} onChange={setDate}/>)}
         {type!=='div'&&L('手續費（預設 0）',<NumBox value={fee} onChange={setFee} className={nb}/>)}
         {type==='sell'&&L('交易稅（預設 0）',<NumBox value={tax} onChange={setTax} className={nb}/>)}
-        {bankSel}</>}
+        {bankSel}</div>}</div>}
     </>}
     {err?<div className="text-xs text-red-600 whitespace-normal">{err}</div>
       :(ready&&r.trade&&r.trade.cashT?<div className="text-xs text-zinc-500 whitespace-normal">{`${r.trade.cashT<0?'將扣款':'將入帳'} ${money(Math.abs(r.trade.cashT))}（台幣）`}</div>:null)}
